@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ page_title }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+</head>
+<body>
+<div class="page-shell">
+    <header class="hero">
+        <div class="hero-copy">
+            <p class="eyebrow">NCCA Treasurer Console</p>
+            <h1>{{ page_title }}</h1>
+            <p class="hero-text">
+                A cleaner view of club income, expenses, claims, and ground usage driven by
+                <strong>{{ workbook_name }}</strong>.
+            </p>
+            <div class="hero-meta">
+                <span>Snapshot refreshed {{ last_updated }}</span>
+                <span>{{ summary.transaction_count }} bank transactions</span>
+                <span>{{ summary.ground_events }} ground records</span>
+            </div>
+        </div>
+        <div class="hero-panel">
+            <div class="glow-card">
+                <p>Current balance</p>
+                <strong>{{ summary.net_balance }}</strong>
+                <span>Income {{ summary.income_total }} / Expenses {{ summary.expense_total }}</span>
+            </div>
+        </div>
+    </header>
+
+    {% if load_error %}
+        <section class="alert-banner">
+            {{ load_error }}
+        </section>
+    {% endif %}
+
+    <section class="metrics-grid">
+        <article class="metric-card">
+            <span>Total Income</span>
+            <strong>{{ summary.income_total }}</strong>
+            <p>Captured from the latest bank transaction sheet.</p>
+        </article>
+        <article class="metric-card">
+            <span>Total Expenses</span>
+            <strong>{{ summary.expense_total }}</strong>
+            <p>Bank outflow aggregated across club and team activity.</p>
+        </article>
+        <article class="metric-card">
+            <span>Pending Claims</span>
+            <strong>{{ summary.pending_claims }}</strong>
+            <p>Reimbursement requests pulled from the latest form responses.</p>
+        </article>
+        <article class="metric-card">
+            <span>Ground Events</span>
+            <strong>{{ summary.ground_events }}</strong>
+            <p>Scheduled or tracked games from the ground usage worksheet.</p>
+        </article>
+    </section>
+
+    <section class="content-grid">
+        <article class="panel chart-panel">
+            <div class="panel-head">
+                <h2>Monthly Flow</h2>
+                <p>Recent income versus expenses by month.</p>
+            </div>
+            <div class="bar-stack">
+                {% for month in monthly_series %}
+                    {% set max_value = [month.income, month.expense, 1] | max %}
+                    <div class="bar-row">
+                        <div class="bar-label">{{ month.label }}</div>
+                        <div class="bar-group">
+                            <div class="bar income" style="width: {{ (month.income / max_value) * 100 }}%">
+                                <span>{{ "$%.0f"|format(month.income) }}</span>
+                            </div>
+                            <div class="bar expense" style="width: {{ (month.expense / max_value) * 100 }}%">
+                                <span>{{ "$%.0f"|format(month.expense) }}</span>
+                            </div>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        </article>
+
+        <article class="panel split-panel">
+            <div>
+                <div class="panel-head">
+                    <h2>Bank Activity Mix</h2>
+                    <p>Largest categories across the bank ledger.</p>
+                </div>
+                <div class="breakdown-list">
+                    {% for item in category_breakdown %}
+                        <div class="breakdown-item">
+                            <div>
+                                <strong>{{ item.label }}</strong>
+                                <span>{{ item.value_display }}</span>
+                            </div>
+                            <div class="percent-pill">{{ item.percent }}%</div>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+            <div>
+                <div class="panel-head">
+                    <h2>Team Allocation</h2>
+                    <p>Current actuals from the latest balance sheet.</p>
+                </div>
+                <div class="breakdown-list">
+                    {% for item in team_breakdown %}
+                        <div class="breakdown-item">
+                            <div>
+                                <strong>{{ item.label }}</strong>
+                                <span>{{ item.value_display }}</span>
+                            </div>
+                            <div class="percent-pill">{{ item.percent }}%</div>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </article>
+    </section>
+
+    <section class="content-grid secondary">
+        <article class="panel">
+            <div class="panel-head">
+                <h2>Recent Bank Transactions</h2>
+                <p>Latest entries from the active bank sheet.</p>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Type</th>
+                        <th>Team</th>
+                        <th>Amount</th>
+                        <th>Details</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    {% for row in bank_transactions %}
+                        <tr>
+                            <td>{{ row.date }}</td>
+                            <td>{{ row.type }}</td>
+                            <td>{{ row.team }}</td>
+                            <td class="{{ row.direction }}">{{ row.amount_display }}</td>
+                            <td>{{ row.details }}</td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </article>
+
+        <article class="panel">
+            <div class="panel-head">
+                <h2>Expense Claims</h2>
+                <p>Latest reimbursement submissions.</p>
+            </div>
+            <div class="breakdown-list compact">
+                {% for item in expense_claims %}
+                    <div class="claim-card">
+                        <div class="claim-top">
+                            <strong>{{ item.name }}</strong>
+                            <span>{{ item.amount_display }}</span>
+                        </div>
+                        <p>{{ item.expense_type }} | {{ item.team }} | {{ item.expense_date }}</p>
+                        <small>{{ item.description }}</small>
+                    </div>
+                {% endfor %}
+            </div>
+        </article>
+    </section>
+
+    <section class="content-grid secondary">
+        <article class="panel">
+            <div class="panel-head">
+                <h2>Ground Usage</h2>
+                <p>Match and umpiring records from ExpensesPerGame.</p>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Fixture</th>
+                        <th>Ground</th>
+                        <th>Type</th>
+                        <th>Ump Fee</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    {% for row in ground_usage %}
+                        <tr>
+                            <td>{{ row.date }}</td>
+                            <td>{{ row.home }} vs {{ row.away }}</td>
+                            <td>{{ row.ground }}</td>
+                            <td>{{ row.game_type }}</td>
+                            <td>{{ row.ump_fee }}</td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </article>
+
+        <article class="panel">
+            <div class="panel-head">
+                <h2>Budget Lines</h2>
+                <p>Actual allocation snapshot from the 2026 balance sheet.</p>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                    <tr>
+                        <th>Line Item</th>
+                        <th>Club</th>
+                        <th>C4</th>
+                        <th>Anchors</th>
+                        <th>Budget</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    {% for row in balance_rows %}
+                        <tr>
+                            <td>{{ row.line_item }}</td>
+                            <td>{{ row.club }}</td>
+                            <td>{{ row.c4 }}</td>
+                            <td>{{ row.anchors }}</td>
+                            <td>{{ row.budget }}</td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </article>
+    </section>
+
+    <section class="panel footer-panel">
+        <div class="panel-head">
+            <h2>Claims by Type</h2>
+            <p>This helps decide what needs deeper controls before moving to Google Sheets sync.</p>
+        </div>
+        <div class="chip-grid">
+            {% for item in expense_type_breakdown %}
+                <div class="chip-card">
+                    <strong>{{ item.label }}</strong>
+                    <span>{{ item.value_display }}</span>
+                    <small>{{ item.percent }}% of submitted claims</small>
+                </div>
+            {% endfor %}
+        </div>
+    </section>
+</div>
+</body>
+</html>
